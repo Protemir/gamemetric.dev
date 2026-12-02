@@ -10,6 +10,7 @@ import { initAudio, sfx, hooves, setSound, setMusic, music, setPortalMute } from
 import { PORTAL as PORTAL_KIND, portalReady, portalGameplay, portalHappy, portalInterstitial, portalRewarded, portalRewardedOk, portalLevel, onPortalHold, onPortalMute, track } from './portal.js';
 import { t, detectLang, setLang, getLang, plural } from './i18n.js';
 import * as S from './save.js';
+import * as Q from './quests.js';
 import { ACH, achById } from './ach.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +33,7 @@ const keys = {};
 let timeScale = 1, slowT = 0;
 let acc = 0;
 let peak = 0;
+let qs = { gates: 0, wild: 0, combo: 0, arrived: 0 }; // для заданий: что сделано в этом забеге
 let lastT = 0;
 let dragHintOn = false;
 let resultIn = 0;
@@ -153,6 +155,7 @@ function startLevel() {
   resultIn = 0;
   if (state !== 'menu' || !run) prepare();
   state = 'play';
+  qs = { gates: 0, wild: 0, combo: 0, arrived: 0 };
   if (L.items.some((it) => it.type === 'wolf')) loadWolfLate(); // сразу уровень с волками (ссылка ?level) — грузим на облёте камеры
   portalLevel(daily ? 'daily' : 'steppe', daily ? dayIndex() : L.n);
   slowT = 0; timeScale = 1; acc = 0;
@@ -198,6 +201,7 @@ function showMenu() {
   $('coatsBtn').querySelector('.lbl').textContent = t('coats');
   $('aulInfo').textContent = t('aul', { n: S.yurts(save) });
   renderAchBadge();
+  renderQuestBadge();
   setTimeout(pumpToast, 600);
   const doneToday = save.dailyWin === S.dayKey();
   $('dailyBtn').querySelector('.lbl').textContent = t('daily_short');
@@ -230,6 +234,44 @@ function renderPath() {
       '<span class="node ' + st + (boss ? ' boss' : '') + '"><b>' + (boss ? '⚡' : n) + '</b>' + (st === 'done' && stars ? '<em>' + '★'.repeat(stars) + '</em>' : '') + '</span>';
   }
   box.innerHTML = h;
+}
+
+// —— задания на день и сундук ——
+const questText = (it) => Q.KINDS[it.id][getLang() === 'ru' ? 'ru' : 'en'].replace('{n}', fmt(it.goal));
+function renderQuestBadge() {
+  const q = Q.questsFor(save, S.dayKey());
+  const done = q.list.filter((it) => it.done).length;
+  const b = $('questBtn');
+  b.querySelector('.lbl').textContent = t('quests');
+  b.querySelector('.badge').textContent = done >= q.list.length ? '✓' : done + '/' + q.list.length;
+  b.classList.toggle('done', done >= q.list.length);
+}
+function showQuests() {
+  const q = Q.questsFor(save, S.dayKey());
+  const rows = q.list.map((it) => {
+    const k = Math.min(1, it.have / it.goal);
+    return `<div class="quest${it.done ? ' done' : ''}"><div class="qt">${it.done ? '✓ ' : ''}${questText(it)}</div><div class="qbar"><i style="width:${Math.round(k * 100)}%"></i></div><div class="qr">${it.done ? t('questGot') : fmt(it.have) + ' / ' + fmt(it.goal)}<span><span class="coin"></span>+${fmt(it.r)}</span></div></div>`;
+  }).join('');
+  const pips = Array.from({ length: Q.CHEST_WINS }, (_, i) => `<i class="${i < (save.chest || 0) ? 'on' : ''}"></i>`).join('');
+  modal(`<h3 class="mtitle">${t('questsTitle')}</h3><div class="quests">${rows}</div><div class="chestRow">🎁 ${t('chest')} <span class="pips">${pips}</span> <b><span class="coin"></span>+${fmt(Q.chestReward(save.lvl))}</b></div><p class="qnote">${t('chestNote', { n: Q.CHEST_WINS })} · ${t('questsNew')}</p><div class="qbtns"><button class="pill" id="mClose">OK</button><button class="big disp" id="questOk">${t('play')}</button></div>`);
+  $('questOk').onclick = () => { closeModal(); sfx('click'); startLevel(); };
+  $('mClose').onclick = () => { sfx('click'); closeModal(); };
+}
+// под наградой на итогах: что сдвинулось по заданиям и сундуку (не больше двух строк)
+function renderGoals(qDone, chestV, win) {
+  const lines = [];
+  for (const it of qDone) lines.push(`<div class="g gold">✓ ${questText(it)} <b>+${fmt(it.r)} ₸</b></div>`);
+  if (chestV) lines.push(`<div class="g gold">🎁 ${t('chestOpen')} <b>+${fmt(chestV)} ₸</b></div>`);
+  else if (win) {
+    const pips = Array.from({ length: Q.CHEST_WINS }, (_, i) => `<i class="${i < (save.chest || 0) ? 'on' : ''}"></i>`).join('');
+    lines.push(`<div class="g">🎁 ${t('chest')} <span class="pips">${pips}</span></div>`);
+  }
+  if (lines.length < 2) {
+    const q = Q.questsFor(save, S.dayKey());
+    const next = q.list.find((it) => !it.done && it.moved) || q.list.find((it) => !it.done);
+    if (next) lines.push(`<div class="g">📜 ${questText(next)} <b>${fmt(next.have)}/${fmt(next.goal)}</b></div>`);
+  }
+  $('resGoals').innerHTML = lines.slice(0, 2).join('');
 }
 
 // —— улучшения ——
@@ -514,6 +556,7 @@ function handleEvents() {
       case 'gate': {
         const g = ev.op;
         if (g.op === '$') break;
+        if (ev.good) qs.gates++;
         let txt = ev.delta >= 0 ? (g.op === 'x' ? opText(g) : '+' + ev.delta) : String(ev.delta);
         if (ev.mystery) { txt = '? → ' + txt; sfx('chest'); if (g.op === 'x') unlock('lucky'); }
         floatText(txt, ev.x, 5.2, ev.d, ev.good ? 'good huge' : 'bad huge');
@@ -539,6 +582,7 @@ function handleEvents() {
         buzz([20, 30, 60]);
         break;
       case 'golden':
+        qs.wild++;
         unlock('golden');
         flash('gold');
         banner(t('golden'), 'gold', '+' + ev.n);
@@ -554,6 +598,7 @@ function handleEvents() {
         updateCoins();
         break;
       case 'recruit':
+        qs.wild++;
         if (now - lastRecruitSfx > 70) { sfx('recruit'); lastRecruitSfx = now; }
         if (!recruitAcc.n) recruitAcc.t = now;
         recruitAcc.n++; recruitAcc.x = ev.x; recruitAcc.d = ev.d;
@@ -578,11 +623,13 @@ function handleEvents() {
       case 'clash-hit': buzz([40, 30, 60]); flash('bad'); break;
       case 'combo':
         if (ev.n >= 5) unlock('combo5');
+        qs.combo = Math.max(qs.combo, ev.n);
         floatText(t('combo', { n: ev.n }) + '  +' + ev.bonus + ' ₸', run.cx, 4.6, ev.d + 2, 'gold combo');
         sfx('combo', ev.n);
         updateCoins();
         break;
       case 'clash-start':
+        qs.arrived = run.count;
         banner(t('clash'), 'clash', run.count + ' : ' + run.rival.count);
         sfx('drum');
         slowT = 0.9;
@@ -704,6 +751,11 @@ function showResult() {
   // за достижения на итогах тоже начислено — показываем общую сумму, иначе счётчик «прыгает»
   const gained = save.coins - coinsBefore;
   const achBonus = gained - got;
+  // задания и сундук — отдельной строкой под наградой, в счётчик «+N» не входят
+  const qDone = Q.applyRun(save, S.dayKey(), { ...qs, win: res.win, stars, daily });
+  const chestV = res.win ? Q.chestStep(save) : 0;
+  S.store(save);
+  renderGoals(qDone, chestV, res.win);
   if (levelOverride !== null && res.win && !daily) levelOverride = null;
   lastShare = { win: res.win, mult: res.mult, stars, peak, n: L.n, daily, boss: L.boss };
   $('resShare').classList.toggle('hidden', !res.win || PORTAL);
@@ -717,9 +769,9 @@ function showResult() {
   $('resSub').textContent = res.win ? t('best', { n: peak }) : run.rival.count < run.rival.start ? t('rivalWon', { n: run.rival.count }) : t('lostWay');
   $('resMult').textContent = (res.win ? '×' + res.mult + (L.boss || firstDaily ? ' · ×2' : '') : '') + (achBonus > 0 ? '  🏆 +' + achBonus : '');
   // проиграл, но хватает на улучшение — зовём в меню улучшаться
-  const canUp = !res.win && ['herd', 'income', 'leader'].some((k) => save.up[k] < S.UPS[k].max && save.coins >= S.upCost(k, save.up[k]));
+  const canUp = ['herd', 'income', 'leader'].some((k) => save.up[k] < S.UPS[k].max && save.coins >= S.upCost(k, save.up[k]));
   r.dataset.up = canUp ? '1' : '';
-  $('resNext').textContent = res.win ? t('next') : canUp ? t('upgrade') : t('retry');
+  $('resNext').textContent = canUp ? t('upgrade') : res.win ? t('next') : t('retry');
   $('resMenu').textContent = t('menu');
   $('resShare').querySelector('span').textContent = t('share');
   // счётчик монет бежит
@@ -876,13 +928,13 @@ function bindUI() {
   $('setBtn').onclick = () => { sfx('click'); showSettings(false); };
   $('coatsBtn').onclick = () => { sfx('click'); showCoats(); };
   $('achBtn').onclick = () => { sfx('click'); showAch(); };
+  $('questBtn').onclick = () => { sfx('click'); showQuests(); };
   $('resShare').onclick = () => shareCard();
   $('dailyBtn').onclick = () => { sfx('click'); daily = true; prepare(); startLevel(); };
   $('resNext').onclick = () => {
     sfx('click');
     adBreak();
-    if (run?.result?.win) showMenu();
-    else if ($('result').dataset.up) { showMenu(); for (const el of $('ups').children) if (!el.classList.contains('poor')) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash', 'glow'); } }
+    if ($('result').dataset.up) { showMenu(); for (const el of $('ups').children) if (!el.classList.contains('poor')) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash', 'glow'); } }
     else startLevel();
   };
   $('resMenu').onclick = () => { sfx('click'); adBreak(); showMenu(); };
@@ -965,7 +1017,7 @@ window.__tabun = {
   start: startLevel, menu: showMenu, auto: autoTarget,
   setSave(s) { save = { ...save, ...s }; S.store(save); },
   layout() {
-    const sel = ['#pauseBtn', '#hudCoins', '#prog', '#setBtn', '#achBtn', '#allGames', '#resShare', '#menuCoins', '#logo', '#lvlRow', '#playBtn', '#ups', '#coatsBtn', '#dailyBtn', '#aulInfo', '#starTotal', '#upsTitle', '#resT', '#resCoins', '#resNext', '#resMenu', '#resAd', '#hint'];
+    const sel = ['#pauseBtn', '#hudCoins', '#prog', '#setBtn', '#achBtn', '#allGames', '#resShare', '#menuCoins', '#logo', '#lvlRow', '#playBtn', '#ups', '#coatsBtn', '#dailyBtn', '#aulInfo', '#starTotal', '#upsTitle', '#resT', '#resCoins', '#resNext', '#resMenu', '#resAd', '#resGoals', '#questBtn', '#hint'];
     const rects = [];
     for (const s of sel) {
       const el = document.querySelector(s);

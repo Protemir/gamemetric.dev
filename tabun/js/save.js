@@ -1,7 +1,8 @@
 // Сохранение «Табуна» в localStorage. Если хранилища нет — играем без сохранения.
 import { ACH } from './ach.js';
+import { sanitizeQuests, CHEST_WINS } from './quests.js';
 const KEY = 'tabun.save.v1';
-const DEF = { lvl: 1, coins: 0, up: { herd: 0, income: 0, leader: 0 }, sets: ['steppe'], set: 'steppe', sound: true, daily: { last: '', streak: 0 }, best: 0, played: 0, stars: {}, music: true, ach: {}, quality: 'auto' };
+const DEF = { lvl: 1, coins: 0, up: { herd: 0, income: 0, leader: 0 }, sets: ['steppe'], set: 'steppe', sound: true, daily: { last: '', streak: 0 }, best: 0, played: 0, stars: {}, music: true, ach: {}, quality: 'auto', quests: null, chest: 0 };
 
 export function load() {
   try {
@@ -40,6 +41,8 @@ function sanitize(s) {
     ach,
     quality: ['auto', 'high', 'mid', 'low'].includes(s.quality) ? s.quality : 'auto',
     dailyWin: typeof s.dailyWin === 'string' ? s.dailyWin : '',
+    quests: sanitizeQuests(s.quests),
+    chest: int(s.chest, 0, CHEST_WINS - 1, 0),
     dailyDiff: Number.isFinite(dd.day) && Number.isFinite(dd.diff) ? { day: dd.day, diff: int(dd.diff, 4, 30, 4) } : null,
   };
 }

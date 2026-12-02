@@ -401,3 +401,37 @@ html.shot #hud, html.shot #hint, html.shot #dragHint, html.shot .float, html.sho
 .card .adx2.done { opacity: 1; background: rgba(111,224,138,.2); color: #6fe08a; box-shadow: none; }
 .card .adx2.done svg { display: none; }
 @media (max-height: 460px) { .card .adx2 { height: 32px; margin: 0 auto 6px; font-size: 13px; } }
+
+/* задания и сундук */
+.railbtn.qrail svg { background: linear-gradient(180deg, #7a5a2a, #3a2410); fill: #ffe7a8; }
+.railbtn.done .badge { background: #2fa847; }
+#resGoals { display: grid; gap: 4px; margin: -4px 0 12px; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.8); }
+#resGoals:empty { display: none; }
+#resGoals .g { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; }
+#resGoals .g.gold { color: #ffd24a; }
+#resGoals b { color: #fff; }
+#resGoals .g.gold b { color: #ffd24a; }
+.pips { display: inline-flex; gap: 4px; vertical-align: middle; }
+.pips i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.2); }
+.pips i.on { background: #ffc21a; box-shadow: 0 0 6px rgba(255,194,26,.7); }
+.quests { display: grid; gap: 10px; margin: 12px 0; text-align: left; }
+.quest { padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); }
+.quest.done { border-color: rgba(111,224,138,.5); background: rgba(111,224,138,.1); }
+.quest .qt { font-weight: 800; font-size: 14px; }
+.quest .qbar { height: 8px; margin: 8px 0 6px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.quest .qbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd24a, #f0a924); border-radius: 4px; }
+.quest.done .qbar i { background: #6fe08a; }
+.quest .qr { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: rgba(255,255,255,.7); font-weight: 700; }
+.quest .qr span { display: inline-flex; align-items: center; gap: 4px; color: #ffd24a; }
+.quest .coin, .chestRow .coin { width: 16px; height: 16px; }
+.chestRow { display: flex; justify-content: center; align-items: center; gap: 8px; font-weight: 800; }
+.chestRow b { display: inline-flex; align-items: center; gap: 4px; color: #ffd24a; }
+.qnote { font-size: 12px; margin: 6px 0 12px !important; }
+@media (max-height: 460px) { #resGoals { font-size: 12px; margin: -6px 0 6px; gap: 2px; } .quests { gap: 6px; margin: 8px 0; } .quest { padding: 6px 10px; } .quest .qbar { margin: 5px 0 4px; } }
+/* три кнопки сбоку: стоя колонка начинается выше, чтобы не заходить на нижнюю панель */
+@media (max-aspect-ratio: 1/1) { #rail { top: 20%; } }
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) { #rail { top: 148px; gap: 4px; } }
+@media (max-aspect-ratio: 1/1) and (max-height: 600px) { #rail { top: 120px; gap: 2px; } .railbtn svg { width: 40px; height: 40px; padding: 9px; } }
+@media (max-height: 360px) { #resGoals .g:nth-child(n+2) { display: none; } #resGoals { margin: -8px 0 4px; } }
+@media (max-height: 460px) { .quests { grid-template-columns: repeat(3, 1fr); gap: 8px; } .quest .qt { font-size: 12px; min-height: 30px; } .quest .qr { font-size: 11px; } .qnote { display: none; } #modalCard:has(.quests) { width: min(100%, 640px); } #modalCard:has(.quests) .mtitle { margin: 0; } }
+.qbtns { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; } .qbtns .pill { height: 52px; padding: 0 22px; }

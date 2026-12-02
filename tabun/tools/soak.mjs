@@ -94,6 +94,8 @@ const dailyRun = async () => {
 };
 // все достижения уже открыты — чтобы награда за них не путала счёт
 await ev('(__tabun.setSave({ ach: Object.fromEntries("herd100 herd300 herd999 combo5 golden lucky stars3 noloss boss daily lvl10 lvl25".split(" ").map((k) => [k, 1])) }), 1)');
+// задания на сегодня уже выполнены, сундук далеко — их награды тоже не путают счёт
+await ev(`(() => { const s = __tabun.save; s.chest = 0; const d = new Date(); s.quests = { day: d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(), list: [{ id: "gates", goal: 1, have: 1, done: true, r: 0 }] }; return 1; })()`);
 const d1 = await dailyRun();
 const inc = await ev('__tabun.save.up.income');
 const expect1 = d1.r.win ? (Math.round(d1.r.base * d1.r.mult * (1 + inc * 0.1)) + d1.r.coins) * 2 : -1;
